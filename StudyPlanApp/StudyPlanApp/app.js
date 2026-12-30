@@ -1,453 +1,344 @@
-// --- STARE PRO ---
-const planBadge = document.getElementById("planBadge");
-const openProBtn = document.getElementById("openProBtn");
-const proModal = document.getElementById("proModal");
-const closeProModal = document.getElementById("closeProModal");
-const proCodeInput = document.getElementById("proCodeInput");
-const activateProBtn = document.getElementById("activateProBtn");
-const proStatusText = document.getElementById("proStatusText");
-const notesProTag = document.getElementById("notesProTag");
-const notesLockedCard = document.getElementById("notesLockedCard");
-const notesUnlockedArea = document.getElementById("notesUnlockedArea");
-const unlockNotesBtn = document.getElementById("unlockNotesBtn");
+document.addEventListener("DOMContentLoaded", () => {
+  const PRO_STORAGE_KEY = "notetoplan_pro_key";
 
-let proKey = localStorage.getItem("notetoplan_pro_key") || "";
-let isPro = Boolean(proKey);
-
-function updateProUI() {
-  if (isPro) {
-    planBadge.textContent = "Pro Activ";
-    planBadge.className = "badge pro";
-    openProBtn.classList.add("hidden");
-    notesProTag.classList.add("hidden");
-    notesLockedCard.classList.add("hidden");
-    notesUnlockedArea.classList.remove("hidden");
-  } else {
-    planBadge.textContent = "Versiune Gratuită";
-    planBadge.className = "badge free";
-    openProBtn.classList.remove("hidden");
-    notesProTag.classList.remove("hidden");
-    notesLockedCard.classList.remove("hidden");
-    notesUnlockedArea.classList.add("hidden");
-  }
-}
-updateProUI();
-
-function openProModal() {
-  proStatusText.textContent = "";
-  proModal.classList.remove("hidden");
-}
-
-openProBtn.addEventListener("click", openProModal);
-unlockNotesBtn.addEventListener("click", openProModal);
-closeProModal.addEventListener("click", () => proModal.classList.add("hidden"));
-
-activateProBtn.addEventListener("click", async () => {
-  const code = proCodeInput.value.trim();
-  if (!code) {
-    proStatusText.textContent = "Introdu codul de activare.";
-    return;
+  function getProKey() {
+    return localStorage.getItem(PRO_STORAGE_KEY) || "";
   }
 
-  activateProBtn.disabled = true;
-  proStatusText.textContent = "Se verifică codul...";
+  function isPro() {
+    return Boolean(getProKey());
+  }
 
-  try {
-    const res = await fetch("/api/verify-pro", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ code })
-    });
-    const data = await res.json();
+  function updateProUI() {
+    const pro = isPro();
+    const badge = document.getElementById("planBadge");
+    const openProBtn = document.getElementById("openProBtn");
+    const notesProTag = document.getElementById("notesProTag");
+    const notesLockedCard = document.getElementById("notesLockedCard");
+    const notesUnlockedCard = document.getElementById("notesUnlockedCard");
 
-    if (res.ok && data.valid) {
-      proKey = code;
-      isPro = true;
-      localStorage.setItem("notetoplan_pro_key", code);
-      updateProUI();
-      proStatusText.textContent = "Versiunea Pro a fost activată!";
-      setTimeout(() => proModal.classList.add("hidden"), 900);
+    if (pro) {
+      badge.textContent = "Pro Activ";
+      badge.className = "badge badge-pro";
+      openProBtn.classList.add("hidden");
+      notesProTag.classList.add("hidden");
+      notesLockedCard.classList.add("hidden");
+      notesUnlockedCard.classList.remove("hidden");
     } else {
-      proStatusText.textContent = data.error || "Cod invalid.";
+      badge.textContent = "Versiune Gratuită";
+      badge.className = "badge badge-free";
+      openProBtn.classList.remove("hidden");
+      notesProTag.classList.remove("hidden");
+      notesLockedCard.classList.remove("hidden");
+      notesUnlockedCard.classList.add("hidden");
     }
-  } catch {
-    proStatusText.textContent = "Eroare de conexiune. Încearcă din nou.";
-  } finally {
-    activateProBtn.disabled = false;
   }
-});
 
-// --- NAVIGARE PE TAB-URI ---
-const tabButtons = document.querySelectorAll(".tab-btn");
-const tabPanels = document.querySelectorAll(".tab-panel");
+  // Tab-uri
+  const tabBtns = document.querySelectorAll(".tab-btn");
+  const tabContents = document.querySelectorAll(".tab-content");
 
-tabButtons.forEach(btn => {
-  btn.addEventListener("click", () => {
-    const targetId = btn.dataset.tab;
-    tabButtons.forEach(b => b.classList.remove("active"));
-    tabPanels.forEach(p => p.classList.add("hidden"));
-    btn.classList.add("active");
-    document.getElementById(targetId).classList.remove("hidden");
-  });
-});
-
-// --- POMODORO ---
-const pomoLabel = document.getElementById("pomoLabel");
-const pomoTime = document.getElementById("pomoTime");
-const pomoStartBtn = document.getElementById("pomoStartBtn");
-const pomoResetBtn = document.getElementById("pomoResetBtn");
-const pomoModeBtn = document.getElementById("pomoModeBtn");
-
-let pomoSeconds = 25 * 60;
-let pomoBreak = false;
-let pomoInterval = null;
-
-function renderPomo() {
-  const mins = String(Math.floor(pomoSeconds / 60)).padStart(2, "0");
-  const secs = String(pomoSeconds % 60).padStart(2, "0");
-  pomoTime.textContent = `${mins}:${secs}`;
-}
-
-pomoStartBtn.addEventListener("click", () => {
-  if (pomoInterval) {
-    clearInterval(pomoInterval);
-    pomoInterval = null;
-    pomoStartBtn.textContent = "Start";
-    return;
-  }
-  pomoStartBtn.textContent = "Pauză";
-  pomoInterval = setInterval(() => {
-    if (pomoSeconds > 0) {
-      pomoSeconds--;
-      renderPomo();
-    } else {
-      clearInterval(pomoInterval);
-      pomoInterval = null;
-      pomoStartBtn.textContent = "Start";
-      alert(pomoBreak ? "Pauza s-a terminat! Hai înapoi la învățat." : "Sesiune completă! Ia o pauză de 5 minute.");
-    }
-  }, 1000);
-});
-
-pomoResetBtn.addEventListener("click", () => {
-  clearInterval(pomoInterval);
-  pomoInterval = null;
-  pomoStartBtn.textContent = "Start";
-  pomoSeconds = pomoBreak ? 5 * 60 : 25 * 60;
-  renderPomo();
-});
-
-pomoModeBtn.addEventListener("click", () => {
-  clearInterval(pomoInterval);
-  pomoInterval = null;
-  pomoStartBtn.textContent = "Start";
-  pomoBreak = !pomoBreak;
-  pomoSeconds = pomoBreak ? 5 * 60 : 25 * 60;
-  pomoLabel.textContent = pomoBreak ? "Pauză scurtă" : "Sesiune de focus";
-  pomoModeBtn.textContent = pomoBreak ? "Focus (25m)" : "Pauză (5m)";
-  renderPomo();
-});
-
-// --- SECȚIUNEA 1: PLAN DE STUDIU ---
-const notesInput = document.getElementById("notesInput");
-const daysInput = document.getElementById("daysInput");
-const generateBtn = document.getElementById("generateBtn");
-const statusText = document.getElementById("statusText");
-const outputSection = document.getElementById("outputSection");
-const planContainer = document.getElementById("planContainer");
-const progressBar = document.getElementById("progressBar");
-const progressText = document.getElementById("progressText");
-const copyBtn = document.getElementById("copyBtn");
-const resetBtn = document.getElementById("resetBtn");
-const pdfBtn = document.getElementById("pdfBtn");
-
-let currentPlan = [];
-
-function updateProgress() {
-  let total = 0;
-  let completed = 0;
-  currentPlan.forEach(dayObj => {
-    dayObj.tasks.forEach(task => {
-      total++;
-      if (task.done) completed++;
+  tabBtns.forEach(btn => {
+    btn.addEventListener("click", () => {
+      const target = btn.dataset.tab;
+      tabBtns.forEach(b => b.classList.remove("active"));
+      tabContents.forEach(c => c.classList.remove("active"));
+      btn.classList.add("active");
+      document.getElementById(`tab-${target}`).classList.add("active");
     });
   });
-  const percent = total === 0 ? 0 : Math.round((completed / total) * 100);
-  progressBar.style.width = percent + "%";
-  progressText.textContent = `${completed} din ${total} completate (${percent}%)`;
-}
 
-function renderPlan() {
-  if (currentPlan.length === 0) {
-    outputSection.classList.add("hidden");
-    return;
+  // Modal Pro
+  const proModal = document.getElementById("proModal");
+  const openProBtn = document.getElementById("openProBtn");
+  const unlockFromNotesBtn = document.getElementById("unlockFromNotesBtn");
+  const closeProModal = document.getElementById("closeProModal");
+  const activateProBtn = document.getElementById("activateProBtn");
+  const proCodeInput = document.getElementById("proCodeInput");
+  const proStatusMsg = document.getElementById("proStatusMsg");
+
+  function openModal() {
+    proStatusMsg.textContent = "";
+    proStatusMsg.className = "status-msg";
+    proModal.classList.remove("hidden");
   }
 
-  outputSection.classList.remove("hidden");
-  planContainer.innerHTML = "";
+  openProBtn.addEventListener("click", openModal);
+  unlockFromNotesBtn.addEventListener("click", openModal);
+  closeProModal.addEventListener("click", () => proModal.classList.add("hidden"));
+  proModal.addEventListener("click", e => {
+    if (e.target === proModal) proModal.classList.add("hidden");
+  });
 
-  currentPlan.forEach((dayObj, dayIdx) => {
-    const block = document.createElement("div");
-    block.className = "day-block";
+  activateProBtn.addEventListener("click", async () => {
+    const code = proCodeInput.value.trim().toUpperCase();
+    if (!code) {
+      proStatusMsg.textContent = "Introdu un cod de activare.";
+      proStatusMsg.className = "status-msg error";
+      return;
+    }
 
-    const title = document.createElement("h3");
-    title.textContent = dayObj.title || `Ziua ${dayObj.day}`;
-    block.appendChild(title);
+    activateProBtn.disabled = true;
+    proStatusMsg.textContent = "Se verifică codul...";
+    proStatusMsg.className = "status-msg";
 
-    dayObj.tasks.forEach((task, taskIdx) => {
-      const label = document.createElement("label");
-      label.className = "task-item" + (task.done ? " done" : "");
-
-      const checkbox = document.createElement("input");
-      checkbox.type = "checkbox";
-      checkbox.checked = task.done;
-      checkbox.addEventListener("change", () => {
-        currentPlan[dayIdx].tasks[taskIdx].done = checkbox.checked;
-        label.classList.toggle("done", checkbox.checked);
-        updateProgress();
+    try {
+      const res = await fetch("/api/verify-pro", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code })
       });
+      const data = await res.json();
 
-      const span = document.createElement("span");
-      span.textContent = task.text;
-
-      label.appendChild(checkbox);
-      label.appendChild(span);
-      block.appendChild(label);
-    });
-
-    planContainer.appendChild(block);
+      if (res.ok && data.valid) {
+        localStorage.setItem(PRO_STORAGE_KEY, code);
+        proStatusMsg.textContent = "Pro activat cu succes!";
+        proStatusMsg.className = "status-msg success";
+        updateProUI();
+        setTimeout(() => proModal.classList.add("hidden"), 900);
+      } else {
+        proStatusMsg.textContent = data.error || "Cod invalid.";
+        proStatusMsg.className = "status-msg error";
+      }
+    } catch (err) {
+      proStatusMsg.textContent = "Eroare de conexiune. Încearcă din nou.";
+      proStatusMsg.className = "status-msg error";
+    } finally {
+      activateProBtn.disabled = false;
+    }
   });
 
-  updateProgress();
-}
+  // Pomodoro Timer
+  let timerSeconds = 25 * 60;
+  let timerInterval = null;
+  const timerText = document.getElementById("timerText");
+  const startTimerBtn = document.getElementById("startTimerBtn");
+  const resetTimerBtn = document.getElementById("resetTimerBtn");
+  const breakTimerBtn = document.getElementById("breakTimerBtn");
 
-generateBtn.addEventListener("click", async () => {
-  const topic = notesInput.value.trim();
-  let days = Math.min(Math.max(parseInt(daysInput.value, 10) || 1, 1), 30);
-
-  if (!topic) {
-    statusText.textContent = "Scrie ce vrei să înveți!";
-    return;
+  function renderTimer() {
+    const mins = String(Math.floor(timerSeconds / 60)).padStart(2, "0");
+    const secs = String(timerSeconds % 60).padStart(2, "0");
+    timerText.textContent = `${mins}:${secs}`;
   }
 
-  if (!isPro && days > 3) {
-    openProModal();
-    proStatusText.textContent = "Planurile de peste 3 zile sunt disponibile în versiunea Pro.";
-    return;
-  }
-
-  generateBtn.disabled = true;
-  generateBtn.textContent = "Se generează...";
-  statusText.textContent = "Se generează planul tău de studiu...";
-
-  try {
-    const response = await fetch("/api/generate", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ mode: "plan", topic, days, proKey })
-    });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error || "Nu am putut genera planul.");
-
-    currentPlan = data.plan.map((d, idx) => ({
-      day: d.day || idx + 1,
-      title: d.title || `Ziua ${idx + 1}`,
-      tasks: (d.tasks || []).map(t => ({ text: String(t), done: false }))
-    }));
-    renderPlan();
-    statusText.textContent = "Plan generat cu succes!";
-  } catch (err) {
-    statusText.textContent = err.message;
-  } finally {
-    generateBtn.disabled = false;
-    generateBtn.textContent = "Generează Planul cu AI";
-  }
-});
-
-pdfBtn.addEventListener("click", () => {
-  if (!isPro) {
-    openProModal();
-    proStatusText.textContent = "Exportul PDF este disponibil în versiunea Pro.";
-    return;
-  }
-  window.print();
-});
-
-copyBtn.addEventListener("click", () => {
-  let text = "";
-  currentPlan.forEach(dayObj => {
-    text += `${dayObj.title || "Ziua " + dayObj.day}:\n`;
-    dayObj.tasks.forEach(t => {
-      text += ` - [${t.done ? "x" : " "}] ${t.text}\n`;
-    });
-    text += "\n";
+  startTimerBtn.addEventListener("click", () => {
+    if (timerInterval) {
+      clearInterval(timerInterval);
+      timerInterval = null;
+      startTimerBtn.textContent = "Start";
+      return;
+    }
+    startTimerBtn.textContent = "Pauză";
+    timerInterval = setInterval(() => {
+      if (timerSeconds > 0) {
+        timerSeconds--;
+        renderTimer();
+      } else {
+        clearInterval(timerInterval);
+        timerInterval = null;
+        startTimerBtn.textContent = "Start";
+      }
+    }, 1000);
   });
-  navigator.clipboard.writeText(text.trim());
-  copyBtn.textContent = "Copiat!";
-  setTimeout(() => (copyBtn.textContent = "Copiază"), 1500);
-});
 
-resetBtn.addEventListener("click", () => {
-  currentPlan = [];
-  statusText.textContent = "";
-  notesInput.value = "";
-  renderPlan();
-});
+  resetTimerBtn.addEventListener("click", () => {
+    clearInterval(timerInterval);
+    timerInterval = null;
+    timerSeconds = 25 * 60;
+    startTimerBtn.textContent = "Start";
+    renderTimer();
+  });
 
-// --- SECȚIUNEA 2: QUIZ AI ---
-const quizTopicInput = document.getElementById("quizTopicInput");
-const quizCountInput = document.getElementById("quizCountInput");
-const generateQuizBtn = document.getElementById("generateQuizBtn");
-const quizStatusText = document.getElementById("quizStatusText");
-const quizOutputSection = document.getElementById("quizOutputSection");
-const quizContainer = document.getElementById("quizContainer");
-const quizScoreText = document.getElementById("quizScoreText");
+  breakTimerBtn.addEventListener("click", () => {
+    clearInterval(timerInterval);
+    timerInterval = null;
+    timerSeconds = 5 * 60;
+    startTimerBtn.textContent = "Start";
+    renderTimer();
+  });
 
-generateQuizBtn.addEventListener("click", async () => {
-  const topic = quizTopicInput.value.trim();
-  const count = Math.min(Math.max(parseInt(quizCountInput.value, 10) || 3, 3), 10);
+  // Generează Plan de studiu
+  const generatePlanBtn = document.getElementById("generatePlanBtn");
+  const topicInput = document.getElementById("topicInput");
+  const daysInput = document.getElementById("daysInput");
+  const statusMsg = document.getElementById("statusMsg");
+  const resultsSection = document.getElementById("resultsSection");
 
-  if (!topic) {
-    quizStatusText.textContent = "Scrie subiectul sau lipește lecția!";
-    return;
-  }
+  generatePlanBtn.addEventListener("click", async () => {
+    const topic = topicInput.value.trim();
+    const days = parseInt(daysInput.value, 10) || 3;
 
-  if (!isPro && count > 3) {
-    openProModal();
-    proStatusText.textContent = "Quiz-urile cu peste 3 întrebări sunt disponibile în versiunea Pro.";
-    return;
-  }
+    if (!topic) {
+      statusMsg.textContent = "Scrie ce vrei să înveți mai întâi.";
+      statusMsg.className = "status-msg error";
+      return;
+    }
 
-  generateQuizBtn.disabled = true;
-  generateQuizBtn.textContent = "Se generează...";
-  quizStatusText.textContent = "Se pregătesc întrebările...";
+    if (!isPro() && days > 3) {
+      openModal();
+      return;
+    }
 
-  try {
-    const response = await fetch("/api/generate", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ mode: "quiz", topic, count, proKey })
-    });
-    const data = await response.json();
-    if (!response.ok || !data.quiz) throw new Error(data.error || "Nu am putut genera quiz-ul.");
+    generatePlanBtn.disabled = true;
+    statusMsg.textContent = "AI-ul generează planul tău...";
+    statusMsg.className = "status-msg";
+    resultsSection.innerHTML = "";
 
-    let score = 0;
-    const total = data.quiz.length;
-    quizScoreText.textContent = `Scor: 0 / ${total}`;
-    quizContainer.innerHTML = "";
-    quizOutputSection.classList.remove("hidden");
+    try {
+      const res = await fetch("/api/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode: "plan", topic, days, proKey: getProKey() })
+      });
+      const data = await res.json();
 
-    data.quiz.forEach((q, idx) => {
-      const qDiv = document.createElement("div");
-      qDiv.className = "quiz-question";
-      const p = document.createElement("p");
-      p.textContent = `${idx + 1}. ${q.question}`;
-      qDiv.appendChild(p);
+      if (!res.ok) {
+        statusMsg.textContent = data.error || "A apărut o eroare.";
+        statusMsg.className = "status-msg error";
+        return;
+      }
 
-      (q.options || []).forEach((opt, optIdx) => {
-        const btn = document.createElement("button");
-        btn.className = "quiz-opt";
-        btn.textContent = opt;
-        btn.addEventListener("click", () => {
-          const allBtns = qDiv.querySelectorAll(".quiz-opt");
-          allBtns.forEach(b => (b.disabled = true));
-          if (optIdx === q.correctIndex) {
-            btn.classList.add("correct");
-            score++;
-            quizScoreText.textContent = `Scor: ${score} / ${total}`;
-          } else {
-            btn.classList.add("wrong");
-            if (allBtns[q.correctIndex]) allBtns[q.correctIndex].classList.add("correct");
-          }
+      statusMsg.textContent = "";
+      (data.plan || []).forEach(day => {
+        const card = document.createElement("div");
+        card.className = "result-card";
+        const tasksHtml = (day.tasks || []).map(t => `<li>${t}</li>`).join("");
+        card.innerHTML = `<h3>${day.title || `Ziua ${day.day}`}</h3><ul>${tasksHtml}</ul>`;
+        resultsSection.appendChild(card);
+      });
+    } catch (err) {
+      statusMsg.textContent = "Eroare de rețea. Încearcă din nou.";
+      statusMsg.className = "status-msg error";
+    } finally {
+      generatePlanBtn.disabled = false;
+    }
+  });
+
+  // Generează Quiz AI
+  const generateQuizBtn = document.getElementById("generateQuizBtn");
+  const quizTopicInput = document.getElementById("quizTopicInput");
+  const quizCountInput = document.getElementById("quizCountInput");
+  const quizStatusMsg = document.getElementById("quizStatusMsg");
+  const quizResults = document.getElementById("quizResults");
+
+  generateQuizBtn.addEventListener("click", async () => {
+    const topic = quizTopicInput.value.trim();
+    const count = parseInt(quizCountInput.value, 10) || 3;
+
+    if (!topic) {
+      quizStatusMsg.textContent = "Scrie materia sau subiectul pentru quiz.";
+      quizStatusMsg.className = "status-msg error";
+      return;
+    }
+
+    if (!isPro() && count > 3) {
+      openModal();
+      return;
+    }
+
+    generateQuizBtn.disabled = true;
+    quizStatusMsg.textContent = "AI-ul generează întrebările...";
+    quizStatusMsg.className = "status-msg";
+    quizResults.innerHTML = "";
+
+    try {
+      const res = await fetch("/api/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode: "quiz", topic, count, proKey: getProKey() })
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        quizStatusMsg.textContent = data.error || "A apărut o eroare.";
+        quizStatusMsg.className = "status-msg error";
+        return;
+      }
+
+      quizStatusMsg.textContent = "";
+      (data.quiz || []).forEach((q, idx) => {
+        const card = document.createElement("div");
+        card.className = "result-card";
+        const title = document.createElement("h3");
+        title.textContent = `${idx + 1}. ${q.question}`;
+        card.appendChild(title);
+
+        (q.options || []).forEach((opt, optIdx) => {
+          const btn = document.createElement("button");
+          btn.className = "quiz-option";
+          btn.textContent = opt;
+          btn.addEventListener("click", () => {
+            if (optIdx === q.correctIndex) {
+              btn.classList.add("correct");
+            } else {
+              btn.classList.add("wrong");
+            }
+          });
+          card.appendChild(btn);
         });
-        qDiv.appendChild(btn);
+
+        quizResults.appendChild(card);
       });
-
-      quizContainer.appendChild(qDiv);
-    });
-
-    quizStatusText.textContent = "Quiz generat!";
-  } catch (err) {
-    quizStatusText.textContent = err.message;
-  } finally {
-    generateQuizBtn.disabled = false;
-    generateQuizBtn.textContent = "Generează Quiz";
-  }
-});
-
-// --- SECȚIUNEA 3: NOTIȚE & REZUMAT ---
-const summaryInput = document.getElementById("summaryInput");
-const generateNotesBtn = document.getElementById("generateNotesBtn");
-const notesStatusText = document.getElementById("notesStatusText");
-const notesOutputSection = document.getElementById("notesOutputSection");
-const notesOutputTitle = document.getElementById("notesOutputTitle");
-const notesContainer = document.getElementById("notesContainer");
-const copyNotesBtn = document.getElementById("copyNotesBtn");
-const pdfNotesBtn = document.getElementById("pdfNotesBtn");
-
-let currentNotes = [];
-
-generateNotesBtn.addEventListener("click", async () => {
-  const topic = summaryInput.value.trim();
-  if (!topic) {
-    notesStatusText.textContent = "Scrie subiectul sau lipește textul!";
-    return;
-  }
-
-  generateNotesBtn.disabled = true;
-  generateNotesBtn.textContent = "Se generează...";
-  notesStatusText.textContent = "Se structurează notițele...";
-
-  try {
-    const response = await fetch("/api/generate", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ mode: "notes", topic, proKey })
-    });
-    const data = await response.json();
-    if (!response.ok || !data.notes) throw new Error(data.error || "Nu am putut genera notițele.");
-
-    notesOutputTitle.textContent = data.notes.title || "Notițe structurate";
-    currentNotes = data.notes.sections || [];
-    notesContainer.innerHTML = "";
-    notesOutputSection.classList.remove("hidden");
-
-    currentNotes.forEach(sec => {
-      const div = document.createElement("div");
-      div.className = "note-section";
-      const h3 = document.createElement("h3");
-      h3.textContent = sec.heading;
-      div.appendChild(h3);
-
-      const ul = document.createElement("ul");
-      (sec.bullets || []).forEach(item => {
-        const li = document.createElement("li");
-        li.textContent = item;
-        ul.appendChild(li);
-      });
-      div.appendChild(ul);
-      notesContainer.appendChild(div);
-    });
-
-    notesStatusText.textContent = "Notițe generate!";
-  } catch (err) {
-    notesStatusText.textContent = err.message;
-  } finally {
-    generateNotesBtn.disabled = false;
-    generateNotesBtn.textContent = "Generează Notițe";
-  }
-});
-
-copyNotesBtn.addEventListener("click", () => {
-  let text = `${notesOutputTitle.textContent}\n\n`;
-  currentNotes.forEach(sec => {
-    text += `${sec.heading}:\n`;
-    (sec.bullets || []).forEach(b => (text += ` - ${b}\n`));
-    text += "\n";
+    } catch (err) {
+      quizStatusMsg.textContent = "Eroare de rețea. Încearcă din nou.";
+      quizStatusMsg.className = "status-msg error";
+    } finally {
+      generateQuizBtn.disabled = false;
+    }
   });
-  navigator.clipboard.writeText(text.trim());
-  copyNotesBtn.textContent = "Copiat!";
-  setTimeout(() => (copyNotesBtn.textContent = "Copiază"), 1500);
-});
 
-pdfNotesBtn.addEventListener("click", () => window.print());
+  // Generează Notițe & Rezumat
+  const generateNotesBtn = document.getElementById("generateNotesBtn");
+  const notesInput = document.getElementById("notesInput");
+  const notesStatusMsg = document.getElementById("notesStatusMsg");
+  const notesResults = document.getElementById("notesResults");
+
+  generateNotesBtn.addEventListener("click", async () => {
+    const topic = notesInput.value.trim();
+    if (!topic) {
+      notesStatusMsg.textContent = "Lipește textul pe care vrei să-l rezumi.";
+      notesStatusMsg.className = "status-msg error";
+      return;
+    }
+
+    generateNotesBtn.disabled = true;
+    notesStatusMsg.textContent = "AI-ul structurează notițele...";
+    notesStatusMsg.className = "status-msg";
+    notesResults.innerHTML = "";
+
+    try {
+      const res = await fetch("/api/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode: "notes", topic, proKey: getProKey() })
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        notesStatusMsg.textContent = data.error || "A apărut o eroare.";
+        notesStatusMsg.className = "status-msg error";
+        return;
+      }
+
+      notesStatusMsg.textContent = "";
+      const notes = data.notes || {};
+      const card = document.createElement("div");
+      card.className = "result-card";
+      let html = `<h3>${notes.title || "Notițe structurate"}</h3>`;
+      (notes.sections || []).forEach(sec => {
+        const bullets = (sec.bullets || []).map(b => `<li>${b}</li>`).join("");
+        html += `<h4 style="margin-top:12px;color:#e2e8f0;">${sec.heading}</h4><ul>${bullets}</ul>`;
+      });
+      card.innerHTML = html;
+      notesResults.appendChild(card);
+    } catch (err) {
+      notesStatusMsg.textContent = "Eroare de rețea. Încearcă din nou.";
+      notesStatusMsg.className = "status-msg error";
+    } finally {
+      generateNotesBtn.disabled = false;
+    }
+  });
+
+  updateProUI();
+});
