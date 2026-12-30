@@ -16,16 +16,27 @@ async function getAvailableModels(apiKey) {
   const models = (modelsData.models || [])
     .filter(m => (m.supportedGenerationMethods || []).includes("generateContent"))
     .map(m => m.name.replace("models/", ""))
-    .filter(name => name.includes("gemini"));
+    .filter(name => {
+      const n = name.toLowerCase();
+      return (
+        n.includes("gemini") &&
+        !n.includes("embedding") &&
+        !n.includes("imagen") &&
+        !n.includes("audio") &&
+        !n.includes("tts") &&
+        !n.includes("image") &&
+        !n.includes("exp")
+      );
+    });
 
-  // Prioritate maximă pentru modelele flash (cele mai rapide)
+  // Prioritate maximă pentru modelele flash (cele mai rapide și stabile)
   models.sort((a, b) => {
     const aFlash = a.includes("flash") ? 0 : 1;
     const bFlash = b.includes("flash") ? 0 : 1;
     return aFlash - bFlash;
   });
 
-  cachedModels = models.slice(0, 5);
+  cachedModels = models.slice(0, 6);
   return cachedModels;
 }
 
@@ -87,6 +98,10 @@ Răspunde STRICT cu un JSON valid, fără text în plus:
     return res.status(502).json({ error: err.message });
   }
 
+  if (models.length === 0) {
+    return res.status(500).json({ error: "Nu s-au găsit modele Gemini disponibile pentru cheia ta API." });
+  }
+
   let lastError = "Serviciul este momentan ocupat. Încearcă din nou.";
 
   for (const model of models) {
@@ -111,7 +126,7 @@ Răspunde STRICT cu un JSON valid, fără text în plus:
       );
 
       if (!response.ok) {
-        lastError = `Eroare API (${response.status}).`;
+        lastError = `Eroare API (${response.status}) pe ${model}.`;
         continue;
       }
 
@@ -131,7 +146,7 @@ Răspunde STRICT cu un JSON valid, fără text în plus:
       if (mode === "notes") return res.status(200).json({ notes: parsed });
       return res.status(200).json({ plan: parsed });
     } catch (err) {
-      lastError = err.name === "AbortError" ? "Timeout — încearcă din nou." : err.message;
+      lastError = err.name === "AbortError" ? `Timeout pe ${model}.` : `${model}: ${err.message}`;
       continue;
     } finally {
       clearTimeout(timeoutId);
