@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NoteToPlan AI — Plan de studiu, Quiz și Notițe</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Note<span>ToPlan</span> AI</h1>
+      <p>Spune ce ai de învățat. AI-ul îți face planul, quiz-ul și notițele.</p>
+      <div class="header-badges">
+        <span id="planBadge" class="badge free">Versiune Gratuită</span>
+        <button id="openProBtn" class="btn-pro-sm">Deblochează Pro</button>
+      </div>
+    </header>
+
+    <!-- Navigare pe secțiuni -->
+    <nav class="tabs">
+      <button class="tab-btn active" data-tab="planTab">Plan de studiu</button>
+      <button class="tab-btn" data-tab="quizTab">Quiz AI</button>
+      <button class="tab-btn" data-tab="notesTab">Notițe &amp; Rezumat <span class="pro-tag" id="notesProTag">PRO</span></button>
+    </nav>
+
+    <!-- SECȚIUNEA 1: PLAN DE STUDIU -->
+    <div id="planTab" class="tab-panel">
+      <section class="card pomodoro-card">
+        <div class="pomodoro-info">
+          <span class="pomodoro-label" id="pomoLabel">Sesiune de focus</span>
+          <span class="pomodoro-time" id="pomoTime">25:00</span>
+        </div>
+        <div class="pomodoro-actions">
+          <button id="pomoStartBtn" class="btn-secondary">Start</button>
+          <button id="pomoResetBtn" class="btn-secondary">Reset</button>
+          <button id="pomoModeBtn" class="btn-secondary">Pauză (5m)</button>
+        </div>
+      </section>
+
+      <section class="card input-section">
+        <label for="notesInput">Ce vrei să înveți?</label>
+        <textarea id="notesInput" placeholder="Ex: Am de învățat capitolele din fizică de clasa a 9-a (mecanică, forțe, energie, impuls) pentru test."></textarea>
+
+        <div class="controls">
+          <div class="control-group">
+            <label for="daysInput">Zile (Free: max 3, Pro: max 30)</label>
+            <input type="number" id="daysInput" min="1" max="30" value="3" />
+          </div>
+          <button id="generateBtn" class="btn-primary">Generează Planul cu AI</button>
+        </div>
+        <p id="statusText" class="status-text"></p>
+      </section>
+
+      <section id="outputSection" class="card hidden">
+        <div class="output-header">
+          <h2>Planul tău de învățare</h2>
+          <div class="actions">
+            <button id="pdfBtn" class="btn-secondary">Descarcă PDF</button>
+            <button id="copyBtn" class="btn-secondary">Copiază</button>
+            <button id="resetBtn" class="btn-danger">Șterge</button>
+          </div>
+        </div>
+
+        <div class="progress-bar-wrap">
+          <div id="progressBar" class="progress-bar"></div>
+        </div>
+        <p id="progressText" class="progress-text">0% completat</p>
+
+        <div id="planContainer" class="plan-container"></div>
+      </section>
+    </div>
+
+    <!-- SECȚIUNEA 2: QUIZ AI -->
+    <div id="quizTab" class="tab-panel hidden">
+      <section class="card">
+        <label for="quizTopicInput">Din ce vrei să dai quiz?</label>
+        <textarea id="quizTopicInput" placeholder="Ex: Principiile lui Newton și forța de frecare (sau lipește un fragment de lecție)."></textarea>
+        <div class="controls">
+          <div class="control-group">
+            <label for="quizCountInput">Întrebări (Free: max 3, Pro: max 10)</label>
+            <input type="number" id="quizCountInput" min="3" max="10" value="3" />
+          </div>
+          <button id="generateQuizBtn" class="btn-primary">Generează Quiz</button>
+        </div>
+        <p id="quizStatusText" class="status-text"></p>
+      </section>
+
+      <section id="quizOutputSection" class="card hidden">
+        <div class="output-header">
+          <h2>Testul tău</h2>
+          <span id="quizScoreText" class="badge">Scor: 0 / 0</span>
+        </div>
+        <div id="quizContainer"></div>
+      </section>
+    </div>
+
+    <!-- SECȚIUNEA 3: NOTIȚE & REZUMAT -->
+    <div id="notesTab" class="tab-panel hidden">
+      <section id="notesLockedCard" class="card locked-card hidden">
+        <h2>Funcție exclusivă <span>Pro</span></h2>
+        <p>Transformă orice lecție lungă în notițe structurate, definiții și formule esențiale cu un singur click.</p>
+        <button id="unlockNotesBtn" class="btn-primary">Deblochează Pro (19 lei)</button>
+      </section>
+
+      <div id="notesUnlockedArea">
+        <section class="card">
+          <label for="summaryInput">Scrie subiectul sau lipește textul lecției:</label>
+          <textarea id="summaryInput" placeholder="Ex: Lipește o lecție lungă sau scrie un capitol (ex: Legea gazului ideal) ca să primești notițe structurate și formulele esențiale."></textarea>
+          <div class="controls">
+            <span></span>
+            <button id="generateNotesBtn" class="btn-primary">Generează Notițe</button>
+          </div>
+          <p id="notesStatusText" class="status-text"></p>
+        </section>
+
+        <section id="notesOutputSection" class="card hidden">
+          <div class="output-header">
+            <h2 id="notesOutputTitle">Notițe structurate</h2>
+            <div class="actions">
+              <button id="copyNotesBtn" class="btn-secondary">Copiază</button>
+              <button id="pdfNotesBtn" class="btn-secondary">PDF</button>
+            </div>
+          </div>
+          <div id="notesContainer" class="notes-container"></div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Deblocare Pro -->
+  <div id="proModal" class="modal hidden">
+    <div class="modal-content">
+      <button id="closeProModal" class="modal-close">&times;</button>
+      <h2>Deblochează NoteToPlan <span>Pro</span></h2>
+      <p class="modal-sub">Plată unică de <strong>19 lei</strong>. Fără abonament lunar.</p>
+      <ul class="pro-features">
+        <li>Planuri de studiu de până la <strong>30 de zile</strong></li>
+        <li>Quiz-uri AI de până la <strong>10 întrebări</strong></li>
+        <li>Secțiunea <strong>Notițe &amp; Rezumat</strong> deblocată</li>
+        <li><strong>Export PDF</strong> curat, gata de printat</li>
+      </ul>
+      <!-- Pune aici link-ul tău de plată de pe Gumroad / Lemon Squeezy / Stripe -->
+      <a href="#" id="buyProLink" target="_blank" rel="noopener noreferrer" class="btn-primary full-width center-text">Cumpără codul Pro (19 lei)</a>
+      <div class="unlock-row">
+        <input type="text" id="proCodeInput" placeholder="Introdu codul de activare Pro" />
+        <button id="activateProBtn" class="btn-secondary">Activează</button>
+      </div>
+      <p id="proStatusText" class="status-text"></p>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
