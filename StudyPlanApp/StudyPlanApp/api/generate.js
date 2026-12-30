@@ -1,8 +1,33 @@
-const FAST_MODELS = [
-  "gemini-2.0-flash",
-  "gemini-2.5-flash",
-  "gemini-1.5-flash"
-];
+let cachedModels = null;
+
+async function getAvailableModels(apiKey) {
+  if (cachedModels && cachedModels.length > 0) {
+    return cachedModels;
+  }
+
+  const modelsRes = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`
+  );
+  if (!modelsRes.ok) {
+    throw new Error(`Eroare la listarea modelelor (${modelsRes.status}).`);
+  }
+
+  const modelsData = await modelsRes.json();
+  const models = (modelsData.models || [])
+    .filter(m => (m.supportedGenerationMethods || []).includes("generateContent"))
+    .map(m => m.name.replace("models/", ""))
+    .filter(name => name.includes("gemini"));
+
+  // Prioritate maximă pentru modelele flash (cele mai rapide)
+  models.sort((a, b) => {
+    const aFlash = a.includes("flash") ? 0 : 1;
+    const bFlash = b.includes("flash") ? 0 : 1;
+    return aFlash - bFlash;
+  });
+
+  cachedModels = models.slice(0, 5);
+  return cachedModels;
+}
 
 function isValidProKey(key) {
   if (!key) return false;
@@ -31,7 +56,6 @@ export default async function handler(req, res) {
 
   const userIsPro = isValidProKey(proKey);
 
-  // Verifică limitele pe server
   if (mode === "notes" && !userIsPro) {
     return res.status(403).json({ error: "Notițe & Rezumat este o funcție Pro." });
   }
@@ -56,9 +80,16 @@ Răspunde STRICT cu un JSON valid, fără text în plus:
 [{"day":1,"title":"Ziua 1 — Titlu scurt","tasks":["Sarcină 1","Sarcină 2","Sarcină 3"]}]`;
   }
 
+  let models = [];
+  try {
+    models = await getAvailableModels(apiKey);
+  } catch (err) {
+    return res.status(502).json({ error: err.message });
+  }
+
   let lastError = "Serviciul este momentan ocupat. Încearcă din nou.";
 
-  for (const model of FAST_MODELS) {
+  for (const model of models) {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 9000);
 
